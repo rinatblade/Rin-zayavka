@@ -63,7 +63,7 @@
   function newItem() { return { id: uid(), name: '', qty: '', unit: '', note: '', icon: null, auto: true }; }
 
   var settings = store.get('rz_settings', {});
-  var DEF = { theme: 'graphite', font: FONTS[0].id, sheet: 's-lined', marker: 'num', icons: true, scale: 1, withText: true };
+  var DEF = { theme: 'graphite', font: FONTS[0].id, sheet: 's-lined', marker: 'num', icons: true, scale: 1 };
   Object.keys(DEF).forEach(function (k) { if (settings[k] === undefined) settings[k] = DEF[k]; });
   if (!fontExists(settings.font)) settings.font = FONTS[0].id;
   function fontExists(id) { return FONTS.some(function (f) { return f.id === id; }); }
@@ -153,6 +153,47 @@
       if (key) INDEX.push({ e: row[0], k: key, x: exact });
     });
   });
+  /* База эмодзи с русскими названиями (скачивается при сборке, работает без интернета) */
+  var EDB = [];
+  (window.EMOJI_RU || []).forEach(function (r) {
+    var toks = norm(r[1]).split(/[^a-zа-я0-9]+/).filter(function (w) { return w.length >= 3; });
+    var first = norm(r[1]).split(/[^a-zа-я0-9]+/).filter(Boolean);
+    EDB.push({ e: r[0], t: toks, f: first.slice(0, 2) });
+  });
+  function stemScore(w, t) {
+    if (w === t) return 10 + t.length;
+    var n = Math.min(w.length, t.length), p = 0;
+    while (p < n && w.charAt(p) === t.charAt(p)) p++;
+    if (p >= 4 && p >= n - 2) return p;
+    return 0;
+  }
+  function dbFind(words) {
+    var best = null, bs = 0;
+    words.forEach(function (w, wi) {
+      if (w.length < 3) return;
+      EDB.forEach(function (it) {
+        var m = 0;
+        for (var i = 0; i < it.t.length; i++) { var sc = stemScore(w, it.t[i]); if (sc > m) m = sc; }
+        if (!m) return;
+        // слова из названия эмодзи важнее тегов
+        if (it.f.indexOf(w) >= 0 || (it.f[0] && stemScore(w, it.f[0]) > 0) || (it.f[1] && stemScore(w, it.f[1]) > 0)) m += 3;
+        m -= wi * 0.3;
+        if (m > bs) { bs = m; best = it.e; }
+      });
+    });
+    return best;
+  }
+  function searchLocal(q, limit) {
+    var words = norm(q).split(/[^a-zа-я0-9]+/).filter(function (w) { return w.length >= 3; });
+    var res = [], seen = {};
+    EDB.forEach(function (it) {
+      var m = 0;
+      words.forEach(function (w) { for (var i = 0; i < it.t.length; i++) { var sc = stemScore(w, it.t[i]); if (sc > m) m = sc; } });
+      if (m) res.push([m, it.e]);
+    });
+    res.sort(function (a, b) { return b[0] - a[0]; });
+    return res.filter(function (r) { if (seen[r[1]]) return false; seen[r[1]] = 1; return true; }).slice(0, limit || 18).map(function (r) { return r[1]; });
+  }
   function findEmoji(name) {
     var n = norm(name);
     if (!n) return null;
@@ -167,8 +208,18 @@
         if (sc > bs) { bs = sc; best = it.e; }
       });
     });
+    if (!best) best = dbFind(words);
     return best ? { t: 'e', v: best } : null;
   }
+  // Если подходящего эмодзи нет — создаём свой: цветная плашка с первой буквой
+  function genIcon(name) {
+    var n = (name || '').trim(), ch = '';
+    var m = n.match(/[A-Za-zА-Яа-яЁё0-9]/); if (m) ch = m[0].toUpperCase();
+    var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+    return { t: 'g', v: ch || '•', h: h % 360 };
+  }
+  RZ.genIcon = genIcon;
+  function smartIcon(name) { return findEmoji(name) || genIcon(name); }
 
   /* ---------- клипарт из интернета (Iconify + перевод) ---------- */
   function timeoutFetch(url, ms) {
@@ -230,7 +281,7 @@
     if (v === 'sheets') buildSheets();
     if (v === 'style') buildStyle();
     if (v === 'saved') buildSaved();
-    if (v === 'edit') refreshChip();
+    if (v === 'edit') { buildSizes(); refreshChip(); }
   }
   $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.v); }); });
 
@@ -282,6 +333,7 @@
   function iconHTML(ic) {
     if (!ic) return '＋';
     if (ic.t === 'e') return ic.v;
+    if (ic.t === 'g') return '<span class="gi" style="background:linear-gradient(135deg,hsl(' + ic.h + ',70%,58%),hsl(' + ((ic.h + 40) % 360) + ',70%,40%))">' + ic.v + '</span>';
     if (ic.t === 'i' && clips[ic.k]) return '<img alt="" src="' + clips[ic.k] + '">';
     return '＋';
   }
@@ -327,20 +379,11 @@
     clearTimeout(autoTimers[it.id]);
     if (it.auto === false) return;
     var name = (it.name || '').trim();
-    if (name.length < 2) { if (it.icon && it.auto) { it.icon = null; setClipBtn($('.clip', row), null); } return; }
+    if (name.length < 1) { if (it.icon && it.auto) { it.icon = null; setClipBtn($('.clip', row), null); } return; }
     autoTimers[it.id] = setTimeout(function () {
-      var found = findEmoji(name);
-      if (found) {
-        it.icon = found; var r0 = $('.item[data-id="' + it.id + '"]'); if (r0) setClipBtn($('.clip', r0), it.icon); persist(); scheduleChip();
-        return;
-      }
-      if (name.length < 3) return;
-      var asked = name;
-      onlineIcon(name).then(function (ic) {
-        if (!ic || it.auto === false || (it.name || '').trim() !== asked) return;
-        it.icon = ic; var r = $('.item[data-id="' + it.id + '"]'); if (r) setClipBtn($('.clip', r), ic); persist(); scheduleChip();
-      });
-    }, 500);
+      var ic = smartIcon(name);
+      it.icon = ic; var r0 = $('.item[data-id="' + it.id + '"]'); if (r0) setClipBtn($('.clip', r0), ic); persist(); scheduleChip();
+    }, 400);
   }
 
   itemsBox.addEventListener('input', function (e) {
@@ -421,7 +464,7 @@
       lines.forEach(function (ln) {
         var p = parseLine(ln); if (!p) return;
         var it = newItem(); it.name = p.name; it.qty = p.qty; it.unit = p.unit;
-        var f = findEmoji(p.name); if (f) it.icon = f;
+        it.icon = smartIcon(p.name);
         doc.items.push(it); added++;
       });
       if (!doc.items.length) doc.items.push(newItem());
@@ -429,15 +472,6 @@
       buildItems(); persist(); scheduleChip();
       if (added) {
         toast('Добавлено пунктов: ' + added);
-        // для слов без картинки — ищем в интернете по очереди
-        doc.items.forEach(function (it) {
-          if (!it.icon && (it.name || '').trim().length >= 3) {
-            onlineIcon(it.name.trim()).then(function (ic) {
-              if (!ic || it.icon) return; it.icon = ic;
-              var r = $('.item[data-id="' + it.id + '"]'); if (r) setClipBtn($('.clip', r), ic); persist();
-            });
-          }
-        });
       }
     });
   });
@@ -494,7 +528,7 @@
       var list = voiceItems(ta.value); prev.innerHTML = '';
       list.forEach(function (p) {
         var d = el('div'); var f = findEmoji(p.name);
-        d.innerHTML = '<span class="e">' + (f ? f.v : '•') + '</span><b></b><em></em>';
+        d.innerHTML = '<span class="e">' + (f ? f.v : (p.name.charAt(0) || '•')) + '</span><b></b><em></em>';
         $('b', d).textContent = p.name; $('em', d).textContent = RZ.qtyText(p);
         prev.appendChild(d);
       });
@@ -536,18 +570,10 @@
       if (doc.items.length === 1 && !(doc.items[0].name || '').trim()) doc.items = [];
       list.forEach(function (p) {
         var it = newItem(); it.name = p.name; it.qty = p.qty; it.unit = p.unit;
-        var f = findEmoji(p.name); if (f) it.icon = f;
+        it.icon = smartIcon(p.name);
         doc.items.push(it);
       });
       m.close(); buildItems(); persist(); scheduleChip(); toast('Добавлено пунктов: ' + list.length);
-      doc.items.forEach(function (it) {
-        if (!it.icon && (it.name || '').trim().length >= 3) {
-          onlineIcon(it.name.trim()).then(function (ic) {
-            if (!ic || it.icon) return; it.icon = ic;
-            var r = $('.item[data-id="' + it.id + '"]'); if (r) setClipBtn($('.clip', r), ic); persist();
-          });
-        }
-      });
     });
   });
 
@@ -599,11 +625,13 @@
       var text = inp.value.trim(); if (!text) return;
       res.innerHTML = '<div class="loading">Ищу «' + text.replace(/</g, '&lt;') + '»…</div>';
       var emo = findEmoji(text);
+      var loc = searchLocal(text, 18);
       searchIcons(text, 12).then(function (list) {
         res.innerHTML = '';
         var g = el('div', 'pickgrid'); g.style.marginBottom = '10px';
-        if (emo) { var eb = el('button', null, emo.v); eb.addEventListener('click', function () { chooseIcon(it, row, emo); m.close(); }); g.appendChild(eb); }
-        if (!list.length && !emo) { res.innerHTML = '<div class="hint">Ничего не нашлось. Выберите из набора ниже.</div>'; return; }
+        var shown = {};
+        (emo ? [emo.v] : []).concat(loc).forEach(function (ev) { if (shown[ev]) return; shown[ev] = 1; var eb = el('button', null, ev); eb.addEventListener('click', function () { chooseIcon(it, row, { t: 'e', v: ev }); m.close(); }); g.appendChild(eb); });
+        if (!list.length && !emo && !loc.length) { res.innerHTML = '<div class="hint">Ничего не нашлось. Выберите из набора ниже.</div>'; return; }
         list.forEach(function (name) {
           var b = el('button'); b.innerHTML = '<span style="opacity:.4;font-size:12px">…</span>'; g.appendChild(b);
           iconSVGData(name).then(function (data) {
@@ -651,6 +679,19 @@
     });
   }
   $('#sheetChip').addEventListener('click', function () { go('sheets'); });
+
+  /* ---------- размер текста прямо в редакторе ---------- */
+  var SIZES = [[0.85, 'Мелкий', 13], [1, 'Средний', 17], [1.15, 'Крупный', 21], [1.3, 'Огромный', 25]];
+  function buildSizes() {
+    var seg = $('#sizeSeg'); seg.innerHTML = '';
+    var near = 0, bd = 9;
+    SIZES.forEach(function (z, i) { var d = Math.abs(z[0] - settings.scale); if (d < bd) { bd = d; near = i; } });
+    SIZES.forEach(function (z, i) {
+      var b = el('button', i === near && bd < 0.04 ? 'on' : '', 'А'); b.style.fontSize = z[2] + 'px'; b.setAttribute('aria-label', z[1]);
+      b.addEventListener('click', function () { settings.scale = z[0]; flush(); buildSizes(); refreshChip(); toast('Размер текста: ' + z[1].toLowerCase()); });
+      seg.appendChild(b);
+    });
+  }
 
   /* ---------- листочки ---------- */
   var sheetFilter = 'Все';
@@ -746,11 +787,10 @@
     // картинки
     card.appendChild(toggleRow('Картинки товаров', 'Маленький клипарт рядом с пунктом', 'icons'));
     // текст вместе с картинкой
-    card.appendChild(toggleRow('Текст вместе с картинкой', 'Список текстом в подписи при отправке', 'withText'));
     // размер
     var o4 = el('div', 'opt'); o4.style.flexDirection = 'column'; o4.style.alignItems = 'stretch';
     o4.innerHTML = '<div class="t"><b>Размер текста: <span id="scv">' + Math.round(settings.scale * 100) + '%</span></b></div>';
-    var rg = el('input'); rg.type = 'range'; rg.min = '80'; rg.max = '130'; rg.step = '5'; rg.value = Math.round(settings.scale * 100);
+    var rg = el('input'); rg.type = 'range'; rg.min = '80'; rg.max = '140'; rg.step = '5'; rg.value = Math.round(settings.scale * 100);
     rg.addEventListener('input', function () { settings.scale = rg.value / 100; $('#scv').textContent = rg.value + '%'; flush(); });
     o4.appendChild(rg); card.appendChild(o4);
     box.appendChild(card);
@@ -834,7 +874,7 @@
     if ((doc.note || '').trim()) t += '\n' + doc.note.trim() + '\n';
     return t.trim();
   }
-  function b64(canvas) { return canvas.toDataURL('image/png').split(',')[1]; }
+  function b64(canvas) { return canvas.toDataURL('image/jpeg', 0.93).split(',')[1]; }
 
   $('#btnPreview').addEventListener('click', function () {
     flush();
@@ -859,17 +899,17 @@
           var where = AND.save(JSON.stringify(arr));
           toast(where ? 'Сохранено: ' + where : 'Не удалось сохранить');
         } else {
-          AND.share(JSON.stringify(arr), settings.withText ? buildText() : '', t);
+          AND.share(JSON.stringify(arr), '', t);
         }
       } else {
         // режим браузера: скачиваем картинку
-        pages.forEach(function (c, i) { var a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'zayavka_' + (i + 1) + '.png'; a.click(); });
+        pages.forEach(function (c, i) { var a = document.createElement('a'); a.href = c.toDataURL('image/jpeg', 0.93); a.download = 'zayavka_' + (i + 1) + '.jpg'; a.click(); });
       }
     });
   });
 
   /* ---------- старт ---------- */
-  applyFont(); applyTheme(); fillHeader(); buildItems();
+  applyFont(); applyTheme(); fillHeader(); buildItems(); buildSizes();
   go('edit');
   // подгружаем выбранный шрифт заранее
   RZ.loadFont(curFont()).then(refreshChip);

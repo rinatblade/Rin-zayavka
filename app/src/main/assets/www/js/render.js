@@ -683,6 +683,12 @@
           ctx.fillStyle = '#000';
           ctx.fillText(ic.v, cx, cy + 3);
           ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+        } else if (ic.t === 'g') {
+          var gr = ctx.createLinearGradient(cx - 30, cy - 30, cx + 30, cy + 30);
+          gr.addColorStop(0, 'hsl(' + ic.h + ',70%,58%)'); gr.addColorStop(1, 'hsl(' + ((ic.h + 40) % 360) + ',70%,40%)');
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy + 2, 30, 0, 6.3); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '700 34px ' + lay.fam; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(ic.v, cx, cy + 4); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
         } else if (ic.t === 'i') {
           var im = imgs && imgs[ic.k];
           if (im) ctx.drawImage(im, cx - 33, cy - 33, 66, 66);

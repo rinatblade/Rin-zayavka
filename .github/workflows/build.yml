@@ -21,6 +21,9 @@ jobs:
       - name: Скачать шрифты
         run: node scripts/fetch-fonts.js
 
+      - name: Скачать базу эмодзи
+        run: node scripts/fetch-emoji.js
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
             String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
             ArrayList<Uri> uris = new ArrayList<Uri>();
             for (int i = 0; i < images.size(); i++) {
-                File f = writePng(dir, "zayavka_" + stamp + "_" + (i + 1) + ".png", images.get(i));
+                File f = writePng(dir, "zayavka_" + stamp + "_" + (i + 1) + ".jpg", images.get(i));
                 uris.add(FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f));
             }
 
@@ -209,10 +209,7 @@ public class MainActivity extends Activity {
                 intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
                 intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
             }
-            intent.setType("image/png");
-            if (text != null && text.length() > 0) {
-                intent.putExtra(Intent.EXTRA_TEXT, text);
-            }
+            intent.setType("image/jpeg");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
             String[] packages = null;
@@ -248,12 +245,12 @@ public class MainActivity extends Activity {
             int saved = 0;
             String where = "";
             for (int i = 0; i < images.size(); i++) {
-                String name = "zayavka_" + stamp + "_" + (i + 1) + ".png";
+                String name = "zayavka_" + stamp + "_" + (i + 1) + ".jpg";
                 byte[] data = Base64.decode(images.get(i), Base64.DEFAULT);
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues values = new ContentValues();
                     values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
-                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
                     values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Rin-zayavka");
                     Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                     if (uri == null) continue;

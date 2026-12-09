@@ -1,0 +1,1 @@
+window.EMOJI_RU = [];
