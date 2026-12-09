@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Rin-zayavka</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="bgtex"></div>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11h7M9 15h7M9 19h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <h1 id="vtitle">Заявка</h1>
+    </div>
+    <div class="top-actions">
+      <button id="btnNew" class="icon-btn" aria-label="Новая заявка">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+      </button>
+      <button id="btnSave" class="icon-btn" aria-label="Сохранить">
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="v-edit" class="view active">
+      <div class="card">
+        <label class="fld"><span>Заголовок</span><input id="fTitle" placeholder="Заявка" autocomplete="off"></label>
+        <div class="row2">
+          <label class="fld"><span>Кому</span><input id="fTo" placeholder="Например: Алексею" autocomplete="off"></label>
+          <label class="fld"><span>Дата</span><input id="fDate" autocomplete="off"></label>
+        </div>
+        <label class="fld"><span>От кого</span><input id="fFrom" placeholder="Необязательно" autocomplete="off"></label>
+      </div>
+
+      <div class="sheetchip" id="sheetChip">
+        <canvas id="chipThumb" width="56" height="72"></canvas>
+        <div class="chip-txt"><small>Листочек</small><b id="chipName">—</b></div>
+        <span class="chip-go">Сменить ›</span>
+      </div>
+
+      <div class="sec-title"><span>Список</span><em id="cnt"></em></div>
+      <div id="items"></div>
+      <div class="row-actions">
+        <button id="btnAdd" class="btn acc">＋ Пункт</button>
+        <button id="btnVoice" class="btn acc">🎤 Голосом</button>
+        <button id="btnPaste" class="btn">Списком</button>
+      </div>
+
+      <div class="card">
+        <label class="fld"><span>Комментарий внизу</span><textarea id="fNote" rows="2" placeholder="Например: срочно, до пятницы"></textarea></label>
+      </div>
+    </section>
+
+    <section id="v-sheets" class="view"></section>
+    <section id="v-style" class="view"></section>
+    <section id="v-saved" class="view"></section>
+  </main>
+
+  <div id="fab"><button id="btnPreview" class="btn big acc">
+    <svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+    Поделиться
+  </button></div>
+
+  <nav id="tabs">
+    <button data-v="edit" class="active"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="1.8" fill="none"/></svg><span>Заявка</span></button>
+    <button data-v="sheets"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span>Листочки</span></button>
+    <button data-v="style"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4c0-4.1-4-7.8-9-7.8z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="8" cy="11" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/></svg><span>Оформление</span></button>
+    <button data-v="saved"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg><span>Мои заявки</span></button>
+  </nav>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast"></div>
+
+<script src="fonts/fonts.js"></script>
+<script src="js/data.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

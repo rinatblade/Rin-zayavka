@@ -1,0 +1,53 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Скачать шрифты
+        run: node scripts/fetch-fonts.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Собрать APK
+        run: gradle assembleRelease -Pvc=${{ github.run_number }} --no-daemon
+
+      - name: Опубликовать APK в ветку apk
+        run: |
+          mkdir -p /tmp/out
+          cp app/build/outputs/apk/release/app-release.apk /tmp/out/Rin-zayavka.apk
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan apk
+          git rm -rf . > /dev/null 2>&1 || true
+          cp /tmp/out/Rin-zayavka.apk .
+          printf '# Rin-zayavka APK\n\nСкачать: Rin-zayavka.apk\n' > README.md
+          git add Rin-zayavka.apk README.md
+          git commit -m "APK сборка ${{ github.run_number }}"
+          git push -f origin apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rin-zayavka-apk
+          path: app/build/outputs/apk/release/app-release.apk
